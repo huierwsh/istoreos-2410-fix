@@ -10,20 +10,15 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-22.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
       - name: 编 dnsmasq-full
         run: bash ci/build-dnsmasq.sh || true
 
-      - name: 取回已验证的 uhttpd 修复包
-        run: |
-          mkdir -p out
-          base=https://github.com/huierwsh/uhttpd-2410-fix/releases/download/uhttpd-2026.11.05-r7
-          curl -sSL -o out/uhttpd_2026.11.05.93b05e0b-r7_x86_64.ipk "$base/uhttpd_2026.11.05.93b05e0b-r7_x86_64.ipk"
-          curl -sSL -o out/uhttpd-mod-ubus_2026.11.05.93b05e0b-r7_x86_64.ipk "$base/uhttpd-mod-ubus_2026.11.05.93b05e0b-r7_x86_64.ipk"
-          ls -l out
+      - name: 编 uhttpd（修复提交 93b05e0b）
+        run: bash ci/build-uhttpd.sh || true
 
       - name: 发布
         uses: softprops/action-gh-release@v2
@@ -34,4 +29,5 @@ jobs:
           files: |
             out/*.ipk
             build.log
+            build-uhttpd.log
           fail_on_unmatched_files: false
