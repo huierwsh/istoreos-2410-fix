@@ -11,8 +11,21 @@ jobs:
   build:
     runs-on: ubuntu-22.04
     timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: 清理历史垃圾资产
+        run: |
+          gh release view istoreos-2410-fix-r1 --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' 2>/dev/null | while read -r n; do
+            case "$n" in
+              *2026.11.0593b05e0b*|*~*)
+                echo "删除 $n"
+                gh release delete-asset istoreos-2410-fix-r1 "$n" --repo "$GITHUB_REPOSITORY" -y || true
+                ;;
+            esac
+          done
 
       - name: 编 dnsmasq-full
         run: bash ci/build-dnsmasq.sh || true
