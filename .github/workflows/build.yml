@@ -2,6 +2,7 @@ name: build-istoreos-2410-fix
 
 on:
   workflow_dispatch:
+  push:
 
 permissions:
   contents: write
