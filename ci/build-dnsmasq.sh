@@ -24,15 +24,15 @@ tar -I zstd -xf sdk.tar.zst -C sdk --strip-components=1 >>$LOG 2>&1 || fail "ext
 step clone-sources
 rm -rf ow ow25
 git clone -q --depth 1 --filter=blob:none --no-checkout -b v24.10.8 https://github.com/openwrt/openwrt ow >>$LOG 2>&1 || fail "clone 24.10"
-( cd ow && git checkout HEAD -- package/utils/lua package/libs/libubox package/system/ubus package/libs/nettle >>../$LOG 2>&1 ) || fail "checkout 24.10 paths"
+( cd ow && git checkout HEAD -- package/utils/lua package/libs/libjson-c package/libs/libubox package/system/ubus package/libs/nettle >>../$LOG 2>&1 ) || fail "checkout 24.10 paths"
 git clone -q --depth 1 --filter=blob:none --no-checkout -b v25.12.7 https://github.com/openwrt/openwrt ow25 >>$LOG 2>&1 || fail "clone 25.12"
 ( cd ow25 && git checkout HEAD -- package/network/services/dnsmasq >>../$LOG 2>&1 ) || fail "checkout dnsmasq"
-for d in ow/package/system/ubus ow/package/libs/libubox ow/package/utils/lua ow/package/libs/nettle ow25/package/network/services/dnsmasq; do [ -d $d ] || fail "missing $d"; done
+for d in ow/package/system/ubus ow/package/libs/libubox ow/package/libs/libjson-c ow/package/utils/lua ow/package/libs/nettle ow25/package/network/services/dnsmasq; do [ -d $d ] || fail "missing $d"; done
 
 step inject
 mkdir -p sdk/package/utils sdk/package/libs sdk/package/system sdk/package/network/services
 cp -r ow/package/utils/lua sdk/package/utils/ || fail "copy lua"
-for d in libubox nettle; do cp -r ow/package/libs/$d sdk/package/libs/ || fail "copy $d"; done
+for d in libubox libjson-c nettle; do cp -r ow/package/libs/$d sdk/package/libs/ || fail "copy $d"; done
 cp -r ow/package/system/ubus sdk/package/system/ || fail "copy ubus"
 cp -r ow25/package/network/services/dnsmasq sdk/package/network/services/ || fail "copy dnsmasq"
 
@@ -54,9 +54,9 @@ setk() {
   fi
 }
 setk PACKAGE_liblua y
+setk PACKAGE_libjson-c y
 setk PACKAGE_libnettle y
 setk LIBNETTLE_MINI y
-# libubox 的 json/blobmsg 必须开，否则 CMake 找不到 target
 setk PACKAGE_libubox-json y
 setk PACKAGE_libubox-lua y
 setk PACKAGE_dnsmasq-full y
@@ -65,10 +65,10 @@ setk PACKAGE_dnsmasq-dhcpv6 n
 for o in dhcpv6 dnssec auth tftp noid; do setk PACKAGE_dnsmasq_full_$o y; done
 for o in ipset nftset conntrack broken_rtc; do setk PACKAGE_dnsmasq_full_$o n; done
 make defconfig -j4 >>../$LOG 2>&1 || fail "defconfig 2"
-grep -n 'CONFIG_PACKAGE_dnsmasq\|CONFIG_LIBNETTLE\|CONFIG_PACKAGE_libubox-json' .config | tee -a ../$LOG
+grep -n 'CONFIG_PACKAGE_dnsmasq\|CONFIG_PACKAGE_libjson-c\|CONFIG_LIBNETTLE' .config | tee -a ../$LOG
 
 step build
-for p in package/utils/lua/compile package/libs/libubox/compile package/system/ubus/compile package/libs/nettle/compile package/network/services/dnsmasq/compile; do
+for p in package/utils/lua/compile package/libs/libjson-c/compile package/libs/libubox/compile package/system/ubus/compile package/libs/nettle/compile package/network/services/dnsmasq/compile; do
   step "$p"
   make $p V=s -j4 >>../$LOG 2>&1 || fail "$p"
 done
