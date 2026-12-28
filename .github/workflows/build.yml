@@ -18,15 +18,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: 清理历史垃圾资产
+      - name: 下架坏包与错误命名的资产
         run: |
-          gh release view istoreos-2410-fix-r1 --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' 2>/dev/null | while read -r n; do
-            case "$n" in
-              *2026.11.0593b05e0b*|*~*)
-                echo "删除 $n"
-                gh release delete-asset istoreos-2410-fix-r1 "$n" --repo "$GITHUB_REPOSITORY" -y || true
-                ;;
-            esac
+          for tag in istoreos-2410-fix-r1 istoreos-2410-fix-r2; do
+            gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' 2>/dev/null | while read -r n; do
+              case "$n" in
+                *2026.11.0593b05e0b*|*~*|*dnsmasq-full_2.93-r10*)
+                  echo "删除 $tag / $n"
+                  gh release delete-asset "$tag" "$n" --repo "$GITHUB_REPOSITORY" -y || true
+                  ;;
+              esac
+            done
           done
 
       - name: 编 dnsmasq-full
