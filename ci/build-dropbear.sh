@@ -60,7 +60,10 @@ cd .. || exit 1
 
 step collect
 mkdir -p out
-cp sdk/bin/packages/x86_64/base/dropbear_*.ipk out/ 2>>$LOG || true
+# 24.10 SDK 把 ipk 产出到 bin/targets/<arch>/packages，不是 bin/packages/<arch>/base
+for d in sdk/bin/targets/x86/64/packages sdk/bin/packages/x86_64/base; do
+  if [ -d "$d" ]; then cp -f "$d"/dropbear_*.ipk out/ 2>>$LOG || true; fi
+done
 ls -l out | tee -a $LOG
 ls out/dropbear_*.ipk >/dev/null 2>&1 || fail "no ipk produced"
 ( cd out && sha256sum dropbear*.ipk | tee -a ../$LOG )
