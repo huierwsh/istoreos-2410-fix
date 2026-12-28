@@ -37,6 +37,9 @@ jobs:
       - name: 编 uhttpd（修复提交 93b05e0b）
         run: bash ci/build-uhttpd.sh || true
 
+      - name: 编 dropbear 2026.95
+        run: bash ci/build-dropbear.sh || true
+
       - name: 规范文件名（资产名里不能有 ~）
         run: |
           cd out
@@ -58,4 +61,5 @@ jobs:
             out/*.ipk
             build.log
             build-uhttpd.log
+            build-dropbear.log
           fail_on_unmatched_files: false
