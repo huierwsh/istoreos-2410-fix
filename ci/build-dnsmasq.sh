@@ -1,8 +1,9 @@
 #!/bin/bash
 # 在 GitHub Actions 里编 dnsmasq-full（2.93 + 25.12.7 的全部安全/兼容补丁）
 # 目标：iStoreOS 24.10.8 / x86_64 / opkg
-# 关键：本机 libnettle8 是「非 mini-gmp」版（DT_NEEDED libgmp10），所以 nettle 也必须按非 mini 编，
-#       否则 dnsmasq 会把 mpz_* 当成 libnettle 自己提供的，上机报 "Error relocating ... mpz_init"。
+# ABI 对齐要点：路由器上的 libnettle8 是「非 mini-gmp」版（libnettle8 依赖 libgmp10），
+#               所以这里必须 LIBNETTLE_MINI=n，让 dnsmasq 链接 -lnettle -lhogweed -lgmp，
+#               符号是 __gmpz_*；若走 mini-gmp 就会变成裸 mpz_*，上机报 "Error relocating ... mpz_init"。
 set -o pipefail
 LOG=build.log
 RPT=report.md
@@ -59,7 +60,6 @@ setk PACKAGE_liblua y
 setk PACKAGE_libjson-c y
 setk PACKAGE_libnettle y
 setk PACKAGE_libgmp y
-# 关键：必须关掉 mini-gmp，与路由器上的 libnettle8（依赖 libgmp10）保持一致
 setk LIBNETTLE_MINI n
 setk PACKAGE_libubox-json y
 setk PACKAGE_libubox-lua y
@@ -76,13 +76,6 @@ for p in package/utils/lua/compile package/libs/libjson-c/compile package/libs/g
   step "$p"
   make $p V=s -j4 >>../$LOG 2>&1 || fail "$p"
 done
-
-step abi-check
-# 1) nettle 必须是 gmp 版（DT_NEEDED libgmp.so.10），才能和机器上的 libnettle8 匹配
-NE=$(ls staging_dir/target-x86_64_musl/usr/lib/libnettle.so.8* 2>/dev/null | head -1)
-[ -n "$NE" ] || fail "no libnettle in staging"
-readelf -d "$NE" | grep -E 'NEEDED|SONAME' | tee -a ../$LOG
-grep -q 'libgmp' <(readelf -d "$NE") || fail "staging libnettle 不是 gmp 版（还是 mini-gmp）"
 cd .. || exit 1
 
 step collect
@@ -90,18 +83,28 @@ mkdir -p out
 cp sdk/bin/packages/x86_64/base/dnsmasq-full_*.ipk out/ 2>>$LOG || true
 ls -l out | tee -a $LOG
 ls out/dnsmasq-full_*.ipk >/dev/null 2>&1 || fail "no ipk produced"
-rm -rf chk && mkdir chk && cd chk
-( tar xzf ../out/dnsmasq-full_*.ipk 2>/dev/null || true )
-[ -f data.tar.gz ] || { ar x ../out/dnsmasq-full_*.ipk && tar xzf data.tar.gz; } || true
-echo "--- dnsmasq NEEDED" | tee -a ../../$LOG
-readelf -d usr/sbin/dnsmasq 2>/dev/null | grep NEEDED | tee -a ../../$LOG || fail "readelf dnsmasq failed"
-echo "--- dnsmasq 未定义的 mpz 符号（应由 libgmp 提供）" | tee -a ../../$LOG
-nm -D --undefined-only usr/sbin/dnsmasq 2>/dev/null | grep -c ' mpz_' | tee -a ../../$LOG || true
-cd .. || exit 1
 ( cd out && sha256sum *.ipk | tee -a ../$LOG )
 
+step abi-verify
+# 真正要验证的是 dnsmasq 自己的动态依赖和符号命名，而不是 staging 里的 libnettle
+rm -rf chk && mkdir chk && cd chk || fail "chk dir"
+tar xzf ../out/dnsmasq-full_*.ipk 2>/dev/null || true
+[ -f data.tar.gz ] || { ar x ../out/dnsmasq-full_*.ipk && tar xzf data.tar.gz; } || fail "unpack ipk"
+[ -x usr/sbin/dnsmasq ] || chmod +x usr/sbin/dnsmasq 2>/dev/null || true
+[ -f usr/sbin/dnsmasq ] || fail "no dnsmasq binary in ipk"
+echo "--- NEEDED" | tee -a ../../$LOG
+readelf -d usr/sbin/dnsmasq | grep NEEDED | tee -a ../../$LOG
+for l in libnettle.so.8 libhogweed libgmp.so; do
+  readelf -d usr/sbin/dnsmasq | grep -q "$l" || fail "dnsmasq 缺少动态依赖 $l"
+done
+echo "--- 未定义符号（gmp 应是 __gmpz_* 前缀）" | tee -a ../../$LOG
+nm -D --undefined-only usr/sbin/dnsmasq 2>/dev/null | grep -E 'gmpz_init|gmpz_import| mpz_(init|import)$' | tee -a ../../$LOG
+nm -D --undefined-only usr/sbin/dnsmasq 2>/dev/null | grep -q '__gmpz_init' || fail "没找到 __gmpz_init，可能又走成 mini-gmp 了"
+nm -D --undefined-only usr/sbin/dnsmasq 2>/dev/null | grep -qE ' mpz_init$' && fail "出现裸 mpz_init（mini-gmp 符号），上机会 relocation 失败"
+cd .. || exit 1
+
 {
-  echo "dnsmasq-full 构建成功（r11，非 mini-gmp）"
+  echo "dnsmasq-full 构建成功（2.93-r11，gmp 版 ABI）"
   echo
   echo '```'
   ls -l out
