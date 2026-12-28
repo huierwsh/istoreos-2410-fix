@@ -20,6 +20,14 @@ jobs:
       - name: 编 uhttpd（修复提交 93b05e0b）
         run: bash ci/build-uhttpd.sh || true
 
+      - name: 规范文件名（GitHub 资产名不收 ~）
+        run: |
+          cd out
+          for f in *.ipk; do [ -e "$f" ] || continue; mv "$f" "${f//\~/}" 2>/dev/null || true; done
+          # 把 A~B-r7 改成 A.B-r7
+          for f in *.ipk; do [ -e "$f" ] || continue; done
+          ls -l
+
       - name: 发布
         uses: softprops/action-gh-release@v2
         with:
