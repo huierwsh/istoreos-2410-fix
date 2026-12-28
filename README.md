@@ -1,6 +1,6 @@
 # iStoreOS 24.10 漏洞修复包
 
-为 **iStoreOS 24.10（= OpenWrt 24.10，已 EOL）** 的 x86_64 / opkg 设备提供官方分支已不发的安全修复包。
+为 **iStoreOS 24.10（= OpenWrt 24.10，已 EOL）** 的 x86_64 / opkg 设备提供官方分支已不发的安全修复包。仓库自包含：三个包都由本仓库的 GitHub Actions 从官方源码编译，不依赖任何其他仓库。
 
 ## 包里有什么
 
@@ -75,4 +75,4 @@ cp -a /root/fix-bak/dnsmasq.bin /usr/sbin/dnsmasq
 
 ## 自己编
 
-仓库 → Actions → `build-istoreos-2410-fix` → Run workflow。产物在对应 Release 里，含 `build.log`。
+仓库 → Actions → `build-istoreos-2410-fix` → Run workflow。会依次跑 `ci/build-dnsmasq.sh`（dnsmasq-full）和 `ci/build-uhttpd.sh`（uhttpd + mod-ubus），后者把 uhttpd 源码钉到修复提交 `93b05e0b`。产物与两份日志（`build.log` / `build-uhttpd.log`）一起发到 Release。
